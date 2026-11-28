@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PianoFlow — Aprende Für Elise</title>
+<style>
+  :root{
+    --bg:#0f0f1a;
+    --bg2:#1a1a2e;
+    --panel:#161628;
+    --panel2:#1f1f38;
+    --line:#2a2a48;
+    --ink:#e8e8f5;
+    --ink2:#a0a0c0;
+    --muted:#6b6b8a;
+    --rh:#4fc3f7;     /* mano derecha: cian */
+    --lh:#ff8a65;     /* mano izquierda: naranja */
+    --accent:#7c4dff;
+    --accent2:#00e5ff;
+    --good:#69f0ae;
+    --bad:#ff5252;
+    --glow:0 0 18px rgba(124,77,255,.45);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:radial-gradient(1200px 800px at 50% -10%,#20203c 0%,var(--bg) 55%,#08080f 100%);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+    user-select:none;
+  }
+  .screen{display:none;height:100%}
+  .screen.active{display:flex;flex-direction:column}
+
+  /* ===== START SCREEN ===== */
+  #startScreen{align-items:center;justify-content:center;text-align:center;padding:24px;gap:18px}
+  .logo{font-size:clamp(2.2rem,7vw,3.4rem);font-weight:800;letter-spacing:-1px;
+    background:linear-gradient(90deg,var(--accent2),var(--accent),var(--rh));
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .logo .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--accent2);
+    box-shadow:0 0 14px var(--accent2);vertical-align:middle;margin:0 4px}
+  .tagline{color:var(--ink2);font-size:clamp(.9rem,2.5vw,1.1rem);max-width:560px;line-height:1.5}
+  .song-card{
+    background:linear-gradient(160deg,var(--panel2),var(--panel));
+    border:1px solid var(--line);border-radius:18px;padding:26px 28px;max-width:520px;width:100%;
+    box-shadow:var(--glow);
+  }
+  .song-card .piece{font-size:clamp(1.6rem,5vw,2.2rem);font-weight:700;margin:6px 0 2px}
+  .song-card .comp{color:var(--ink2);font-size:.95rem;margin-bottom:14px}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:16px}
+  .chip{background:#222244;border:1px solid var(--line);color:var(--ink2);
+    padding:5px 11px;border-radius:999px;font-size:.78rem}
+  .chip b{color:var(--ink)}
+  .start-btn{
+    border:none;cursor:pointer;font-size:1.05rem;font-weight:700;color:#fff;
+    padding:14px 38px;border-radius:999px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    box-shadow:0 8px 26px rgba(124,77,255,.5);transition:transform .15s,box-shadow .15s;
+  }
+  .start-btn:hover{transform:translateY(-2px);box-shadow:0 12px 32px rgba(124,77,255,.65)}
+  .start-btn:active{transform:translateY(0)}
+  .lang-toggle{position:fixed;top:14px;right:14px;display:flex;gap:4px;background:var(--panel);
+    border:1px solid var(--line);border-radius:999px;padding:4px;z-index:50}
+  .lang-toggle button{background:transparent;border:none;color:var(--ink2);cursor:pointer;
+    padding:5px 10px;border-radius:999px;font-size:.8rem;font-weight:600}
+  .lang-toggle button.active{background:var(--accent);color:#fff}
+  .hint{color:var(--muted);font-size:.8rem;margin-top:6px;line-height:1.5;max-width:520px}
+
+  /* ===== PLAYER LAYOUT ===== */
+  #playerScreen{gap:0}
+  header.topbar{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:8px 14px;background:rgba(15,15,26,.6);border-bottom:1px solid var(--line);
+    backdrop-filter:blur(8px);flex:0 0 auto
+  }
+  .brand{font-weight:800;font-size:1.05rem;letter-spacing:-.5px;
+    background:linear-gradient(90deg,var(--accent2),var(--accent));
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .now-playing{display:flex;flex-direction:column;line-height:1.2}
+  .now-playing .t{font-size:.82rem;color:var(--ink2)}
+  .now-playing .s{font-size:.95rem;font-weight:600}
+  .top-actions{display:flex;align-items:center;gap:8px}
+  .icon-btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+    width:36px;height:36px;border-radius:10px;cursor:pointer;font-size:1rem;
+    display:inline-flex;align-items:center;justify-content:center;transition:.15s}
+  .icon-btn:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  /* visual area: falling notes + score */
+  #visualArea{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;position:relative}
+  #fallWrap{flex:1 1 auto;position:relative;min-height:120px;background:
+    linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,0) 30%)}
+  #fallingCanvas{position:absolute;top:0;left:12px;width:calc(100% - 24px);height:100%;display:block}
+  .hit-line{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,
+    transparent,var(--accent2),transparent);box-shadow:0 0 12px var(--accent2);pointer-events:none}
+  .loop-band{position:absolute;left:0;right:0;background:rgba(124,77,255,.12);
+    border-top:1px dashed rgba(124,77,255,.5);border-bottom:1px dashed rgba(124,77,255,.5);pointer-events:none;display:none}
+
+  #scoreWrap{flex:0 0 auto;height:118px;border-top:1px solid var(--line);background:var(--panel);position:relative;overflow:hidden}
+  #scoreCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .score-label{position:absolute;top:6px;left:8px;font-size:.65rem;color:var(--muted);
+    letter-spacing:1px;text-transform:uppercase;z-index:2}
+
+  /* piano */
+  #pianoWrap{flex:0 0 auto;padding:10px 12px 14px;background:linear-gradient(180deg,#101020,#08080f);border-top:1px solid var(--line)}
+  #pianoScroll{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+  #pianoScroll::-webkit-scrollbar{height:6px}
+  #pianoScroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+  #piano{position:relative;height:170px;margin:0 auto;background:#000;border-radius:6px;
+    box-shadow:0 6px 20px rgba(0,0,0,.5)}
+  .wkey{position:absolute;top:0;height:100%;background:linear-gradient(180deg,#f7f7ef,#d8d4c4);
+    border:1px solid #2a2a30;border-radius:0 0 5px 5px;cursor:pointer;
+    transition:background .05s,box-shadow .05s;display:flex;align-items:flex-end;justify-content:center;
+    padding-bottom:6px;font-size:.6rem;color:#555}
+  .wkey.active,.wkey.playing{background:linear-gradient(180deg,#bfefff,#7ec8e0);box-shadow:0 0 16px var(--rh)}
+  .wkey.correct{background:linear-gradient(180deg,#c8ffd4,#7ee29a);box-shadow:0 0 16px var(--good)}
+  .wkey.wrong{background:linear-gradient(180deg,#ffd0d0,#e08585);box-shadow:0 0 16px var(--bad)}
+  .bkey{position:absolute;top:0;height:62%;background:linear-gradient(180deg,#222,#000);
+    border:1px solid #000;border-radius:0 0 4px 4px;cursor:pointer;z-index:2;
+    transition:background .05s,box-shadow .05s}
+  .bkey.active,.bkey.playing{background:linear-gradient(180deg,#2a6da0,#0a3a5a);box-shadow:0 0 14px var(--rh)}
+  .bkey.correct{background:linear-gradient(180deg,#2a8a4a,#0a3a2a);box-shadow:0 0 14px var(--good)}
+  .bkey.wrong{background:linear-gradient(180deg,#8a2a2a,#3a0a0a);box-shadow:0 0 14px var(--bad)}
+
+  /* controls */
+  #controls{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;padding:10px 14px 12px;
+    background:rgba(15,15,26,.7);border-top:1px solid var(--line);backdrop-filter:blur(8px)}
+  .ctrl-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .play-btn{border:none;cursor:pointer;color:#fff;font-weight:700;font-size:1rem;
+    padding:10px 22px;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent2));
+    box-shadow:0 6px 18px rgba(124,77,255,.45);transition:.15s}
+  .play-btn:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(124,77,255,.6)}
+  .ghost-btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+    padding:8px 14px;border-radius:999px;cursor:pointer;font-size:.85rem;transition:.15s}
+  .ghost-btn:hover{border-color:var(--accent);color:#fff}
+  .ghost-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  .seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .seg button{background:transparent;border:none;color:var(--ink2);cursor:pointer;
+    padding:7px 12px;font-size:.8rem;transition:.15s}
+  .seg button.active{background:var(--accent);color:#fff}
+  .slider-group{display:flex;align-items:center;gap:8px;font-size:.82rem;color:var(--ink2)}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:3px;
+    background:var(--line);outline:none;width:110px}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;
+    border-radius:50%;background:var(--accent2);cursor:pointer;box-shadow:0 0 8px var(--accent2)}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border:none;border-radius:50%;
+    background:var(--accent2);cursor:pointer}
+  .switch{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:.82rem;color:var(--ink2)}
+  .switch input{display:none}
+  .switch .knob{width:38px;height:20px;background:var(--line);border-radius:999px;position:relative;transition:.2s}
+  .switch .knob::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;
+    border-radius:50%;background:#fff;transition:.2s}
+  .switch input:checked+.knob{background:var(--accent)}
+  .switch input:checked+.knob::after{left:20px}
+  .progress-wrap{flex:1 1 auto;min-width:140px;display:flex;align-items:center;gap:8px}
+  .progress-bar{flex:1;height:6px;background:var(--line);border-radius:3px;overflow:hidden;position:relative}
+  .progress-fill{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .1s}
+  .progress-txt{font-size:.75rem;color:var(--ink2);min-width:54px;text-align:right}
+  .stat{font-size:.75rem;color:var(--ink2)}
+  .stat b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+  /* modal */
+  .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);
+    z-index:100;align-items:center;justify-content:center;padding:20px}
+  .modal.active{display:flex}
+  .modal-box{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    max-width:560px;width:100%;max-height:86vh;overflow-y:auto;padding:24px 26px;box-shadow:var(--glow)}
+  .modal-box h2{font-size:1.4rem;margin-bottom:6px}
+  .modal-box h3{font-size:1rem;color:var(--accent2);margin:14px 0 4px}
+  .modal-box p{color:var(--ink2);line-height:1.6;font-size:.9rem;margin-bottom:8px}
+  .modal-box .close{float:right;background:none;border:none;color:var(--ink2);cursor:pointer;font-size:1.4rem;line-height:1}
+  .modal-box .close:hover{color:#fff}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:.82rem}
+  .legend span{display:inline-flex;align-items:center;gap:6px;color:var(--ink2)}
+  .legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel);
+    border:1px solid var(--line);color:var(--ink);padding:10px 18px;border-radius:999px;font-size:.85rem;
+    box-shadow:var(--glow);z-index:200;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(-4px)}
+
+  @media (max-width:640px){
+    #scoreWrap{height:96px}
+    #piano{height:140px}
+    .wkey{font-size:.55rem}
+    .ctrl-row{gap:6px}
+    .play-btn{padding:9px 16px;font-size:.95rem}
+    .ghost-btn{padding:7px 10px;font-size:.78rem}
+    input[type=range]{width:84px}
+    header.topbar{padding:6px 8px;gap:6px}
+    .now-playing{display:none}
+    .brand{font-size:.9rem}
+    .icon-btn{width:30px;height:30px;font-size:.9rem}
+    .lang-toggle{padding:3px}
+    .lang-toggle button{padding:4px 7px;font-size:.72rem}
+    .seg button{padding:6px 9px;font-size:.74rem}
+    .switch span:last-child{font-size:.76rem}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ START SCREEN ============ -->
+<div id="startScreen" class="screen active">
+  <div class="lang-toggle">
+    <button data-lang="es" class="active">ES</button>
+    <button data-lang="en">EN</button>
+  </div>
+  <div class="logo">Piano<span class="dot"></span>Flow</div>
+  <div class="tagline" data-i18n="tagline">Aprende a tocar el piano como en Flowkey: notas que caen, partitura y práctica guiada.</div>
+  <div class="song-card">
+    <div class="chip" data-i18n="lesson">Lección 1 · Nivel principiante</div>
+    <div class="piece">Für Elise</div>
+    <div class="comp">Ludwig van Beethoven · 1810</div>
+    <div class="meta">
+      <span class="chip"><b data-i18n="keyLabel">Tonalidad</b>: <span data-i18n="keyVal">La menor</span></span>
+      <span class="chip"><b data-i18n="meterLabel">Compás</b>: 3/8</span>
+      <span class="chip"><b data-i18n="tempoLabel">Tempo</b>: ♩=120</span>
+      <span class="chip"><b data-i18n="handsLabel">Manos</b>: <span data-i18n="handsVal">Ambas</span></span>
+    </div>
+    <button class="start-btn" id="startBtn" data-i18n="start">Empezar a aprender</button>
+    <div class="hint" data-i18n="hint">Conecta un teclado MIDI por USB (recomendado) o usa el ratón y el teclado del ordenador. Chrome/Edge soportan MIDI nativo.</div>
+  </div>
+</div>
+
+<!-- ============ PLAYER SCREEN ============ -->
+<div id="playerScreen" class="screen">
+  <header class="topbar">
+    <div class="brand">PianoFlow</div>
+    <div class="now-playing">
+      <span class="t" data-i18n="nowPlaying">Reproduciendo</span>
+      <span class="s">Für Elise — Beethoven</span>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="infoBtn" title="Info">ℹ</button>
+      <button class="icon-btn" id="homeBtn" title="Inicio">⌂</button>
+      <div class="lang-toggle" style="position:static">
+        <button data-lang="es" class="active">ES</button>
+        <button data-lang="en">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="visualArea">
+    <div id="fallWrap">
+      <canvas id="fallingCanvas"></canvas>
+      <div class="hit-line" id="hitLine"></div>
+      <div class="loop-band" id="loopBand"></div>
+    </div>
+    <div id="scoreWrap">
+      <span class="score-label" data-i18n="score">Partitura</span>
+      <canvas id="scoreCanvas"></canvas>
+    </div>
+  </div>
+
+  <div id="pianoWrap">
+    <div id="pianoScroll"><div id="piano"></div></div>
+  </div>
+
+  <div id="controls">
+    <div class="ctrl-row">
+      <button class="play-btn" id="playBtn" data-i18n="play">▶ Reproducir</button>
+      <button class="ghost-btn" id="restartBtn" data-i18n="restart">⟲ Reiniciar</button>
+      <div class="seg" id="handSeg">
+        <button data-hand="both" class="active" data-i18n="bothHands">Ambas</button>
+        <button data-hand="R" data-i18n="rightHand">Derecha</button>
+        <button data-hand="L" data-i18n="leftHand">Izquierda</button>
+      </div>
+      <label class="switch" title="Espera a que toques la tecla correcta">
+        <input type="checkbox" id="waitMode" checked>
+        <span class="knob"></span>
+        <span data-i18n="waitMode">Espera</span>
+      </label>
+      <label class="switch" title="Repetir un fragmento">
+        <input type="checkbox" id="loopMode">
+        <span class="knob"></span>
+        <span data-i18n="loop">Bucle</span>
+      </label>
+      <button class="ghost-btn" id="loopSetBtn" data-i18n="setLoop">+ Marcas</button>
+    </div>
+    <div class="ctrl-row">
+      <div class="slider-group">
+        <span data-i18n="tempo">Tempo</span>
+        <input type="range" id="tempo" min="40" max="160" value="100">
+        <span><b id="tempoVal">100</b>%</span>
+      </div>
+      <div class="stat"><span data-i18n="bpm">PPM</span>: <b id="bpmVal">120</b></div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
+        <span class="progress-txt" id="progTxt">0%</span>
+      </div>
+      <div class="stat"><span data-i18n="accuracy">Aciertos</span>: <b id="hitsVal">0</b>/<b id="totalVal">0</b></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ INFO MODAL ============ -->
+<div class="modal" id="infoModal">
+  <div class="modal-box">
+    <button class="close" id="closeInfo">×</button>
+    <h2>Für Elise</h2>
+    <p><b>Bagatela n.º 25 en la menor, WoO 59</b> — Ludwig van Beethoven, ca. 1810.</p>
+    <h3 data-i18n="about">Sobre la obra</h3>
+    <p data-i18n="aboutText">Una de las melodías para piano más reconocidas del repertorio clásico. Fue publicada póstumamente en 1867. El manuscrito lleva la dedicatoria "Für Elise am 27 April zur Erinnerung von L. v. Bthvn", aunque se cree que la destinataria real pudo ser Therese Malfatti. La obra tiene forma de rondó (A-B-A-C-A) y esta lección trabaja la sección A, el tema principal.</p>
+    <h3 data-i18n="practice">Cómo practicar</h3>
+    <p data-i18n="practiceText">Empieza con la mano derecha sola y el modo "Espera" activado: la canción se detendrá hasta que toques la nota correcta. Sube el tempo poco a poco. Cuando domines cada mano, practica con "Ambas". Usa el bucle para repetir un pasaje difícil.</p>
+    <h3 data-i18n="controls">Controles</h3>
+    <p>
+      <b>Reproducir</b>: inicia/pausa. <b>Espera</b>: detiene la reproducción hasta tocar la tecla correcta.
+      <b>Bucle</b>: repite entre dos marcas. <b>+ Marcas</b>: sitúa el inicio/fin del bucle en la posición actual.
+      <b>Manos</b>: filtra qué mano se ve y suena. <b>Tempo</b>: ajusta la velocidad (40–160 %).
+    </p>
+    <h3 data-i18n="legend">Leyenda</h3>
+    <div class="legend">
+      <span><i style="background:var(--rh)"></i><span data-i18n="rhLabel">Mano derecha</span></span>
+      <span><i style="background:var(--lh)"></i><span data-i18n="lhLabel">Mano izquierda</span></span>
+      <span><i style="background:var(--good)"></i><span data-i18n="correctLabel">Nota correcta</span></span>
+    </div>
+    <p style="margin-top:14px;font-size:.78rem;color:var(--muted)" data-i18n="midiNote">Consejo: para entrada MIDI usa Chrome o Edge en escritorio. Sin MIDI, toca con el ratón sobre las teclas o usa el teclado (fila Z–M y A–J para blancas, negras con Q–U).</p>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================================================
+   1. SONG DATA — Für Elise, sección A (tema principal)
+   Unidad de tiempo = corchea. Tempo por defecto = 160 corcheas/min.
+   ============================================================ */
+const SONG = {
+  title:{es:"Para Elisa",en:"Für Elise"},
+  composer:"Ludwig van Beethoven",
+  year:1810,
+  defaultEighthPerMin:160,
+  beatsPerMeasure:3,
+  // r=righthand, l=lefthand ; m=midi, s=start(beat), d=dur(beat), f=finger
+  notes:[
+    // ---- Frase 1: motivo E D# E D# E B D C A ----
+    {m:76,s:0,d:1,h:'R',f:5},{m:75,s:1,d:1,h:'R',f:4},
+    {m:76,s:2,d:1,h:'R',f:5},{m:75,s:3,d:1,h:'R',f:4},
+    {m:76,s:4,d:1,h:'R',f:5},{m:71,s:5,d:1,h:'R',f:3},
+    {m:74,s:6,d:1,h:'R',f:2},{m:72,s:7,d:1,h:'R',f:1},
+    {m:69,s:8,d:3,h:'R',f:5},
+    // ---- Frase 2: arpegio ascendente C E A B ----
+    {m:60,s:11,d:1,h:'R',f:5},{m:64,s:12,d:1,h:'R',f:3},
+    {m:69,s:13,d:1,h:'R',f:2},{m:71,s:14,d:3,h:'R',f:1},
+    // ---- Frase 3: arpegio E G# B C ----
+    {m:64,s:17,d:1,h:'R',f:5},{m:68,s:18,d:1,h:'R',f:3},
+    {m:71,s:19,d:1,h:'R',f:2},{m:72,s:20,d:3,h:'R',f:1},
+    // ---- Frase 4: repetición del motivo + anacrusa E4 ----
+    {m:64,s:23,d:1,h:'R',f:1},
+    {m:76,s:24,d:1,h:'R',f:5},{m:75,s:25,d:1,h:'R',f:4},
+    {m:76,s:26,d:1,h:'R',f:5},{m:75,s:27,d:1,h:'R',f:4},
+    {m:76,s:28,d:1,h:'R',f:5},{m:71,s:29,d:1,h:'R',f:3},
+    {m:74,s:30,d:1,h:'R',f:2},{m:72,s:31,d:1,h:'R',f:1},
+    {m:69,s:32,d:3,h:'R',f:5},
+    // ---- Frase 5: arpegio C E A B ----
+    {m:60,s:35,d:1,h:'R',f:5},{m:64,s:36,d:1,h:'R',f:3},
+    {m:69,s:37,d:1,h:'R',f:2},{m:71,s:38,d:3,h:'R',f:1},
+    // ---- Frase 6: cierre E C# B A (aquí C5) ----
+    {m:64,s:41,d:1,h:'R',f:5},{m:72,s:42,d:1,h:'R',f:4},
+    {m:71,s:43,d:1,h:'R',f:2},{m:69,s:44,d:4,h:'R',f:1},
+
+    // ---- MANO IZQUIERDA: bajo y arpegios ----
+    // Frase 1: acorde roto La-Mi-La
+    {m:45,s:0,d:1,h:'L',f:5},{m:52,s:1,d:1,h:'L',f:2},{m:57,s:2,d:1,h:'L',f:1},
+    {m:45,s:3,d:1,h:'L',f:5},{m:52,s:4,d:1,h:'L',f:2},{m:57,s:5,d:1,h:'L',f:1},
+    {m:45,s:6,d:1,h:'L',f:5},{m:52,s:7,d:1,h:'L',f:2},{m:57,s:8,d:3,h:'L',f:1},
+    // Frase 2: bajo La sostenido
+    {m:45,s:11,d:6,h:'L',f:5},
+    // Frase 3: bajo Mi (armonía de Mi mayor)
+    {m:40,s:17,d:6,h:'L',f:5},
+    // Frase 4: acorde roto La-Mi-La
+    {m:45,s:23,d:1,h:'L',f:5},{m:52,s:24,d:1,h:'L',f:2},{m:57,s:25,d:1,h:'L',f:1},
+    {m:45,s:26,d:1,h:'L',f:5},{m:52,s:27,d:1,h:'L',f:2},{m:57,s:28,d:1,h:'L',f:1},
+    {m:45,s:29,d:1,h:'L',f:5},{m:52,s:30,d:1,h:'L',f:2},{m:57,s:31,d:3,h:'L',f:1},
+    // Frase 5: bajo La
+    {m:45,s:35,d:6,h:'L',f:5},
+    // Frase 6: bajo La (resolución)
+    {m:45,s:41,d:7,h:'L',f:5}
+  ]
+};
+SONG.totalBeats = SONG.notes.reduce((a,n)=>Math.max(a,n.s+n.d),0);
+
+/* ============================================================
+   2. I18N
+   ============================================================ */
+const I18N={
+  es:{tagline:"Aprende a tocar el piano como en Flowkey: notas que caen, partitura y práctica guiada.",
+    lesson:"Lección 1 · Nivel principiante",keyLabel:"Tonalidad",keyVal:"La menor",
+    meterLabel:"Compás",tempoLabel:"Tempo",handsLabel:"Manos",handsVal:"Ambas",
+    start:"Empezar a aprender",hint:"Conecta un teclado MIDI por USB (recomendado) o usa el ratón y el teclado del ordenador. Chrome/Edge soportan MIDI nativo.",
+    nowPlaying:"Reproduciendo",score:"Partitura",play:"▶ Reproducir",pause:"❚❚ Pausa",
+    restart:"⟲ Reiniciar",bothHands:"Ambas",rightHand:"Derecha",leftHand:"Izquierda",
+    waitMode:"Espera",loop:"Bucle",setLoop:"+ Marcas",tempo:"Tempo",bpm:"PPM",
+    accuracy:"Aciertos",about:"Sobre la obra",practice:"Cómo practicar",
+    aboutText:"Una de las melodías para piano más reconocidas del repertorio clásico. Fue publicada póstumamente en 1867. El manuscrito lleva la dedicatoria «Für Elise am 27 April zur Erinnerung von L. v. Bthvn», aunque se cree que la destinataria real pudo ser Therese Malfatti. La obra tiene forma de rondó (A-B-A-C-A) y esta lección trabaja la sección A, el tema principal.",
+    practiceText:"Empieza con la mano derecha sola y el modo «Espera» activado: la canción se detendrá hasta que toques la nota correcta. Sube el tempo poco a poco. Cuando domines cada mano, practica con «Ambas». Usa el bucle para repetir un pasaje difícil.",
+    controls:"Controles",legend:"Leyenda",rhLabel:"Mano derecha",lhLabel:"Mano izquierda",
+    correctLabel:"Nota correcta",midiNote:"Consejo: para entrada MIDI usa Chrome o Edge en escritorio. Sin MIDI, toca con el ratón sobre las teclas o usa el teclado (fila Z–M y A–J para blancas, negras con Q–U).",
+    midiOk:"MIDI conectado",midiFail:"MIDI no disponible — usa ratón/teclado",loopA:"Inicio de bucle fijado",loopB:"Fin de bucle fijado",loopOff:"Bucle desactivado",
+    done:"¡Sección completada!"},
+  en:{tagline:"Learn to play piano Flowkey-style: falling notes, sheet music and guided practice.",
+    lesson:"Lesson 1 · Beginner level",keyLabel:"Key",keyVal:"A minor",
+    meterLabel:"Meter",tempoLabel:"Tempo",handsLabel:"Hands",handsVal:"Both",
+    start:"Start learning",hint:"Connect a USB MIDI keyboard (recommended) or use mouse and computer keyboard. Chrome/Edge support native MIDI.",
+    nowPlaying:"Now playing",score:"Score",play:"▶ Play",pause:"❚❚ Pause",
+    restart:"⟲ Restart",bothHands:"Both",rightHand:"Right",leftHand:"Left",
+    waitMode:"Wait",loop:"Loop",setLoop:"+ Markers",tempo:"Tempo",bpm:"BPM",
+    accuracy:"Hits",about:"About the piece",practice:"How to practice",
+    aboutText:"One of the most recognized piano melodies in the classical repertoire. It was published posthumously in 1867. The manuscript bears the dedication 'Für Elise am 27 April zur Erinnerung von L. v. Bthvn', although the real dedicatee may have been Therese Malfatti. The piece is in rondo form (A-B-A-C-A) and this lesson works on section A, the main theme.",
+    practiceText:"Start with the right hand alone and 'Wait' mode on: the song will stop until you play the correct note. Raise the tempo gradually. Once you master each hand, practice with 'Both'. Use the loop to repeat a tricky passage.",
+    controls:"Controls",legend:"Legend",rhLabel:"Right hand",lhLabel:"Left hand",
+    correctLabel:"Correct note",midiNote:"Tip: for MIDI input use Chrome or Edge on desktop. Without MIDI, click the keys with the mouse or use the keyboard (Z–M and A–J rows for white keys, sharps with Q–U).",
+    midiOk:"MIDI connected",midiFail:"MIDI unavailable — use mouse/keyboard",loopA:"Loop start set",loopB:"Loop end set",loopOff:"Loop disabled",
+    done:"Section completed!"}
+};
+let LANG="es";
+function t(k){return (I18N[LANG]&&I18N[LANG][k])||k;}
+function applyI18N(){
+  document.querySelectorAll("[data-i18n]").forEach(el=>{
+    const k=el.getAttribute("data-i18n");
+    if(I18N[LANG][k]!==undefined) el.textContent=I18N[LANG][k];
+  });
+  document.documentElement.lang=LANG;
+  document.querySelectorAll(".lang-toggle button").forEach(b=>{
+    b.classList.toggle("active",b.dataset.lang===LANG);
+  });
+  document.getElementById("playBtn").textContent=player.isPlaying?t("pause"):t("play");
+}
+
+/* ============================================================
+   3. UTILS
+   ============================================================ */
+const NOTE_NAMES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+function midiName(m){return NOTE_NAMES[m%12]+(Math.floor(m/12)-1);}
+function midiFreq(m){return 440*Math.pow(2,(m-69)/12);}
+function isBlack(m){return [1,3,6,8,10].includes(m%12);}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+
+/* ============================================================
+   4. AUDIO SYNTH (piano-ish)
+   ============================================================ */
+const Audio={
+  ctx:null,master:null,active:new Map(),
+  init(){
+    if(!this.ctx){
+      this.ctx=new (window.AudioContext||window.webkitAudioContext)();
+      this.master=this.ctx.createGain();
+      this.master.gain.value=0.5;
+      const comp=this.ctx.createDynamicsCompressor();
+      this.master.connect(comp);comp.connect(this.ctx.destination);
+    }
+    if(this.ctx.state==="suspended") this.ctx.resume();
+  },
+  noteOn(m,vel=0.7){
+    this.init();
+    if(this.active.has(m)) this.noteOff(m);
+    const f=midiFreq(m), now=this.ctx.currentTime;
+    const o1=this.ctx.createOscillator(),o2=this.ctx.createOscillator(),o3=this.ctx.createOscillator();
+    o1.type="triangle";o1.frequency.value=f;
+    o2.type="sine";o2.frequency.value=f*2;
+    o3.type="sine";o3.frequency.value=f*0.5;
+    const g1=this.ctx.createGain(),g2=this.ctx.createGain(),g3=this.ctx.createGain();
+    g2.gain.value=0.25;g3.gain.value=0.18;
+    const filt=this.ctx.createBiquadFilter();
+    filt.type="lowpass";filt.frequency.value=Math.max(800,f*7);filt.Q.value=0.5;
+    const gain=this.ctx.createGain();
+    o1.connect(g1);o2.connect(g2);o3.connect(g3);
+    g1.connect(gain);g2.connect(gain);g3.connect(gain);
+    gain.connect(filt);filt.connect(this.master);
+    const peak=clamp(vel,0.05,0.9);
+    gain.gain.setValueAtTime(0,now);
+    gain.gain.linearRampToValueAtTime(peak,now+0.006);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0001,peak*0.35),now+0.25);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0001,peak*0.12),now+1.2);
+    o1.start(now);o2.start(now);o3.start(now);
+    this.active.set(m,{o1,o2,o3,gain});
+  },
+  noteOff(m){
+    const n=this.active.get(m);if(!n)return;
+    const now=this.ctx.currentTime;
+    n.gain.gain.cancelScheduledValues(now);
+    n.gain.gain.setValueAtTime(n.gain.gain.value,now);
+    n.gain.gain.exponentialRampToValueAtTime(0.0001,now+0.45);
+    try{n.o1.stop(now+0.5);n.o2.stop(now+0.5);n.o3.stop(now+0.5);}catch(e){}
+    this.active.delete(m);
+  },
+  allOff(){[...this.active.keys()].forEach(m=>this.noteOff(m));}
+};
+
+/* ============================================================
+   5. PIANO KEYBOARD (DOM) + LAYOUT
+   ============================================================ */
+// Rango visible: E2(40) .. E5(76)+margen -> hasta C6(84)
+const PIANO_LOW=40, PIANO_HIGH=84;
+const Piano={
+  el:null,scroll:null,keys:new Map(),whiteMidis:[],
+  whiteWidth:0,totalWidth:0,
+  build(){
+    this.el=document.getElementById("piano");
+    this.scroll=document.getElementById("pianoScroll");
+    this.el.innerHTML="";
+    this.keys.clear();
+    this.whiteMidis=[];
+    for(let m=PIANO_LOW;m<=PIANO_HIGH;m++){
+      if(!isBlack(m)) this.whiteMidis.push(m);
+    }
+    this.layout();
+  },
+  layout(){
+    if(!this.el) return;
+    const containerW=Math.max(200,this.scroll.clientWidth);
+    const nWhite=this.whiteMidis.length;
+    // ancho flotante: el piano ocupa todo el contenedor, sin scroll,
+    // para que las notas cayendo queden perfectamente alineadas con las teclas.
+    const ww=containerW/nWhite;
+    this.whiteWidth=ww;
+    this.totalWidth=containerW;
+    this.el.style.width=containerW+"px";
+    this.el.style.margin="0";
+    this.el.innerHTML="";
+    this.keys.clear();
+    // blancas
+    this.whiteMidis.forEach((m,i)=>{
+      const k=document.createElement("div");
+      k.className="wkey";k.dataset.midi=m;
+      k.style.left=(i*ww)+"px";k.style.width=ww+"px";
+      if(ww>=20) k.textContent=midiName(m); else k.textContent="";
+      k.addEventListener("pointerdown",e=>{e.preventDefault();Input.press(m);});
+      k.addEventListener("pointerup",()=>Input.release(m));
+      k.addEventListener("pointerleave",()=>Input.release(m));
+      this.el.appendChild(k);this.keys.set(m,k);
+    });
+    // negras
+    for(let m=PIANO_LOW;m<=PIANO_HIGH;m++){
+      if(!isBlack(m)) continue;
+      let leftWhite=-1;
+      for(let i=0;i<this.whiteMidis.length;i++){
+        if(this.whiteMidis[i]<m) leftWhite=i; else break;
+      }
+      if(leftWhite<0) continue;
+      const bw=ww*0.62;
+      const bx=(leftWhite*ww)+ww-bw/2;
+      const k=document.createElement("div");
+      k.className="bkey";k.dataset.midi=m;
+      k.style.left=bx+"px";k.style.width=bw+"px";
+      k.addEventListener("pointerdown",e=>{e.preventDefault();Input.press(m);});
+      k.addEventListener("pointerup",()=>Input.release(m));
+      k.addEventListener("pointerleave",()=>Input.release(m));
+      this.el.appendChild(k);this.keys.set(m,k);
+    }
+  },
+  // posición x central (px) y ancho de una nota en el canvas de notas cayendo
+  noteX(m){
+    if(!this.whiteWidth) return {x:0,w:0};
+    if(!isBlack(m)){
+      const i=this.whiteMidis.indexOf(m);
+      if(i<0) return {x:0,w:this.whiteWidth*0.9};
+      return {x:i*this.whiteWidth+this.whiteWidth/2, w:this.whiteWidth*0.9};
+    }else{
+      let leftWhite=-1;
+      for(let i=0;i<this.whiteMidis.length;i++){
+        if(this.whiteMidis[i]<m) leftWhite=i; else break;
+      }
+      if(leftWhite<0) return {x:0,w:this.whiteWidth*0.6};
+      const bw=this.whiteWidth*0.62;
+      const bx=(leftWhite*this.whiteWidth)+this.whiteWidth-bw/2;
+      return {x:bx+bw/2,w:bw*0.95};
+    }
+  },
+  setKeyState(m,cls){
+    const k=this.keys.get(m);if(!k)return;
+    ["active","playing","correct","wrong"].forEach(c=>k.classList.remove(c));
+    if(cls) k.classList.add(cls);
+  },
+  clearAll(){
+    this.keys.forEach(k=>{
+      ["active","playing","correct","wrong"].forEach(c=>k.classList.remove(c));
+    });
+  },
+  // escala del canvas al piano: totalWidth del piano = ancho del canvas
+  scrollIntoView(m){
+    if(!this.scroll) return;
+    const x=this.noteX(m).x;
+    const sv=this.scroll;
+    const target=clamp(x-sv.clientWidth/2,0,this.totalWidth-sv.clientWidth);
+    if(Math.abs(sv.scrollLeft-target)>40) sv.scrollTo({left:target,behavior:"smooth"});
+  }
+};
+
+/* ============================================================
+   6. INPUT (MIDI + teclado + ratón)
+   ============================================================ */
+// Mapa tecla -> MIDI. Cubre A2(45)..E5(76), suficiente para Für Elise.
+// Fila inferior: z x c v b n m (blancas A2-G3) + s d g h j (negras)
+// Fila media:    q w e r t y u (blancas A3-G4) + 2 3 5 6 7 (negras)
+// Fila superior: i o p [ ] (blancas A4-E5)        + 9 0 = (negras)
+const KEY_TO_MIDI={
+  z:45,x:47,c:48,v:50,b:52,n:53,m:55,
+  s:46,d:49,g:51,h:54,j:56,
+  q:57,w:59,e:60,r:62,t:64,y:65,u:67,
+  '2':58,'3':61,'5':63,'6':66,'7':68,
+  i:69,o:71,p:72,'[':74,']':76,
+  '9':70,'0':73,'=':75
+};
+const Input={
+  pressed:new Set(),
+  onPress:null,   // callback(midi)
+  onRelease:null, // callback(midi)
+  press(m,fromUser=true){
+    if(this.pressed.has(m)) return;
+    this.pressed.add(m);
+    Audio.noteOn(m,0.7);
+    Piano.setKeyState(m,"active");
+    if(fromUser && this.onPress) this.onPress(m);
+  },
+  release(m){
+    if(!this.pressed.has(m)) return;
+    this.pressed.delete(m);
+    Audio.noteOff(m);
+    if(player.activeMidis.has(m)){Piano.setKeyState(m,"playing");}
+    else{Piano.setKeyState(m,null);}
+    if(this.onRelease) this.onRelease(m);
+  },
+  init(){
+    document.addEventListener("keydown",e=>{
+      if(e.repeat) return;
+      if(e.target.tagName==="INPUT") return;
+      const ch=(e.key||"").toLowerCase();
+      if(ch===" "){e.preventDefault();player.toggle();return;}
+      const m=KEY_TO_MIDI[ch];
+      if(m!==undefined){e.preventDefault();this.press(m);}
+    });
+    document.addEventListener("keyup",e=>{
+      if(e.target.tagName==="INPUT") return;
+      const ch=(e.key||"").toLowerCase();
+      const m=KEY_TO_MIDI[ch];
+      if(m!==undefined){this.release(m);}
+    });
+    this.initMIDI();
+  },
+  async initMIDI(){
+    if(!navigator.requestMIDIAccess){
+      toast(t("midiFail"));return;
+    }
+    try{
+      const access=await navigator.requestMIDIAccess();
+      if(!access.inputs.size){toast(t("midiFail"));return;}
+      access.inputs.forEach(inp=>inp.addEventListener("midimessage",e=>this.handleMIDI(e)));
+      access.onstatechange=()=>{
+        access.inputs.forEach(inp=>{
+          inp.onmidimessage=ev=>this.handleMIDI(ev);
+        });
+      };
+      toast(t("midiOk"));
+    }catch(err){toast(t("midiFail"));}
+  },
+  handleMIDI(e){
+    const d=e.data;
+    if(!d||d.length<3) return;
+    const status=d[0]&0xf0;
+    const note=d[1],vel=d[2];
+    if(status===0x90 && vel>0){this.press(note);}
+    else if(status===0x80 || (status===0x90 && vel===0)){this.release(note);}
+  }
+};
+
+/* ============================================================
+   7. PLAYER ENGINE
+   ============================================================ */
+const player={
+  isPlaying:false,
+  pos:0,                 // posición en beats
+  tempoScale:1.0,        // multiplicador (40%-160%)
+  eighthPerMin:SONG.defaultEighthPerMin,
+  handFilter:"both",     // both | R | L
+  waitMode:true,
+  loopMode:false,
+  loopA:-1, loopB:-1,
+  activeMidis:new Set(), // notas actualmente sonando (del player)
+  pendingNote:null,      // nota esperando en modo espera
+  hits:0, totalRequired:0,
+  lastTs:0,raf:0,
+
+  get beatsPerSec(){return (this.eighthPerMin*this.tempoScale)/60;},
+  get totalBeats(){return SONG.totalBeats;},
+
+  reset(){
+    this.stop();
+    this.pos=0;this.hits=0;this.pendingNote=null;
+    SONG.notes.forEach(n=>{n._active=false;n._waitTriggered=false;n._waiting=false;n._userHit=false;});
+    this.activeMidis.clear();
+    Piano.clearAll();
+    this.computeTotal();
+    this.updateUI();
+    document.getElementById("hitsVal").textContent="0";
+    Falling.draw();
+    Score.draw();
+  },
+  computeTotal(){
+    this.totalRequired=SONG.notes.filter(n=>this.noteVisible(n)).length;
+    document.getElementById("totalVal").textContent=this.totalRequired;
+  },
+  noteVisible(n){
+    if(this.handFilter==="both") return true;
+    return n.h===(this.handFilter);
+  },
+  play(){
+    if(this.pos>=this.totalBeats) this.pos=0;
+    Audio.init();
+    this.isPlaying=true;
+    this.lastTs=performance.now();
+    document.getElementById("playBtn").textContent=t("pause");
+    this.loop();
+  },
+  pause(){
+    this.isPlaying=false;
+    cancelAnimationFrame(this.raf);
+    Audio.allOff();
+    this.activeMidis.forEach(m=>Piano.setKeyState(m,null));
+    this.activeMidis.clear();
+    document.getElementById("playBtn").textContent=t("play");
+  },
+  stop(){this.pause();},
+  toggle(){
+    if(this.isPlaying) this.pause();
+    else this.play();
+  },
+  loop(){
+    if(!this.isPlaying) return;
+    const now=performance.now();
+    const dt=(now-this.lastTs)/1000;
+    this.lastTs=now;
+
+    if(!this.pendingNote){
+      this.pos += dt*this.beatsPerSec;
+      // bucle
+      if(this.loopMode && this.loopA>=0 && this.loopB>=0 && this.pos>=this.loopB){
+        this.pos=this.loopA;
+        SONG.notes.forEach(n=>{
+          if(n.s>=this.loopA){n._active=false;n._waitTriggered=false;n._waiting=false;n._userHit=false;}
+        });
+        Audio.allOff();this.activeMidis.clear();this.pendingNote=null;Piano.clearAll();
+      }
+      if(this.pos>=this.totalBeats){
+        this.pos=this.totalBeats;
+        this.finishSection();
+        return;
+      }
+    }
+    // notas que empiezan en este frame
+    this.processNotes();
+    // notas que terminan
+    this.expireNotes();
+    // dibujar
+    Falling.draw();
+    Score.drawPlayhead();
+    this.updateUI();
+    this.raf=requestAnimationFrame(()=>this.loop());
+  },
+  processNotes(){
+    if(!this.isPlaying) return;
+    const p=this.pos;
+    // si hay nota pendiente en modo espera, solo la procesamos
+    if(this.pendingNote){
+      const n=this.pendingNote;
+      if(n._userHit && !n._active){
+        this.soundNote(n);
+        n._active=true;n._waiting=false;
+      }
+      return;
+    }
+    for(const n of SONG.notes){
+      if(!this.noteVisible(n)) continue;
+      // limpiar flags si estamos antes de la nota (maneja bucle/reinicio)
+      if(p<n.s){
+        if(n._active||n._waitTriggered){
+          n._active=false;n._waitTriggered=false;n._waiting=false;n._userHit=false;
+        }
+        continue;
+      }
+      if(p>=n.s && p<n.s+n.d){
+        if(this.waitMode){
+          if(!n._waitTriggered){
+            // armar espera: sonar la nota objetivo y congelar avance
+            this.pendingNote=n;
+            n._waitTriggered=true;n._waiting=true;
+            this.soundNote(n);
+            return;
+          }else if(n._userHit && !n._active){
+            this.soundNote(n);
+            n._active=true;n._waiting=false;
+          }
+        }else{
+          if(!n._active){
+            this.soundNote(n);
+            n._active=true;
+          }
+        }
+      }
+    }
+  },
+  soundNote(n){
+    if(this.activeMidis.has(n.m)) return;
+    Audio.noteOn(n.m,0.7);
+    this.activeMidis.add(n.m);
+    Piano.setKeyState(n.m,"playing");
+    Piano.scrollIntoView(n.m);
+  },
+  expireNotes(){
+    const p=this.pos;
+    for(const n of SONG.notes){
+      if(n._active && p>=n.s+n.d){
+        Audio.noteOff(n.m);
+        this.activeMidis.delete(n.m);
+        n._active=false;
+        // si la sigue pulsando el usuario, mantener activa
+        if(Input.pressed.has(n.m)){Piano.setKeyState(n.m,"active");}
+        else Piano.setKeyState(n.m,null);
+        n._userHit=false;
+      }
+    }
+  },
+  highlightPending(n){
+    // marca la tecla objetivo con halo
+    Piano.setKeyState(n.m,"playing");
+  },
+  // entrada del usuario
+  userPress(m){
+    if(!this.isPlaying){
+      // si está parado y en modo espera con nota pendiente, procesa igual
+    }
+    if(this.pendingNote){
+      const target=this.pendingNote;
+      if(m===target.m){
+        // acierto
+        this.hits++;
+        target._userHit=true;
+        target._waiting=false;
+        Piano.setKeyState(m,"correct");
+        this.pendingNote=null;
+        // avanza un poco para soltar la espera
+        this.pos=target.s+0.01;
+        // permitir que siga sonando hasta su fin
+        document.getElementById("hitsVal").textContent=this.hits;
+        if(!this.isPlaying){this.play();}
+      }else{
+        // error: marca la tecla tocada en rojo brevemente
+        Piano.setKeyState(m,"wrong");
+        setTimeout(()=>{if(!Input.pressed.has(m))Piano.setKeyState(m,null);},250);
+      }
+    }
+  },
+  finishSection(){
+    this.pause();
+    toast(t("done"));
+  },
+  setTempo(percent){
+    this.tempoScale=percent/100;
+    document.getElementById("tempoVal").textContent=percent;
+    document.getElementById("bpmVal").textContent=Math.round(SONG.defaultEighthPerMin*this.tempoScale/2); // PPM referidas a negra
+  },
+  setHand(h){
+    this.handFilter=h;
+    SONG.notes.forEach(n=>{n._active=false;n._waitTriggered=false;n._waiting=false;n._userHit=false;});
+    Audio.allOff();this.activeMidis.clear();this.pendingNote=null;
+    Piano.clearAll();
+    this.computeTotal();
+    Score.draw();
+  },
+  setWait(v){this.waitMode=v; if(!v){this.pendingNote=null;}},
+  setLoop(v){
+    this.loopMode=v;
+    document.getElementById("loopBand").style.display=v?"block":"none";
+    if(!v){this.loopA=-1;this.loopB=-1;}
+  },
+  setLoopMarker(){
+    if(this.loopA<0){this.loopA=Math.max(0,this.pos);toast(t("loopA"));}
+    else if(this.loopB<0){
+      this.loopB=Math.max(this.loopA+1,this.pos);
+      toast(t("loopB"));
+      document.getElementById("loopMode").checked=true;this.setLoop(true);
+    }else{
+      // reiniciar marcas
+      this.loopA=-1;this.loopB=-1;toast(t("loopOff"));
+      document.getElementById("loopMode").checked=false;this.setLoop(false);
+    }
+  },
+  updateUI(){
+    const pct=this.totalBeats?clamp(this.pos/this.totalBeats,0,1):0;
+    document.getElementById("progFill").style.width=(pct*100)+"%";
+    document.getElementById("progTxt").textContent=Math.round(pct*100)+"%";
+    // banda de bucle en pantalla de notas
+    if(this.loopMode&&this.loopA>=0&&this.loopB>=0){
+      Falling.updateLoopBand(this.loopA,this.loopB);
+    }
+  }
+};
+
+/* ============================================================
+   8. FALLING NOTES CANVAS
+   ============================================================ */
+const Falling={
+  cv:null,ctx:null,w:0,h:0,hitY:0,lookahead:8, // beats visibles por encima
+  dpr:1,
+  init(){
+    this.cv=document.getElementById("fallingCanvas");
+    this.ctx=this.cv.getContext("2d");
+    this.resize();
+  },
+  reset(){this.draw();},
+  resize(){
+    if(!this.cv) return;
+    this.dpr=window.devicePixelRatio||1;
+    const r=this.cv.getBoundingClientRect();
+    this.w=r.width;this.h=r.height;
+    this.cv.width=r.width*this.dpr;this.cv.height=r.height*this.dpr;
+    this.ctx.setTransform(this.dpr,0,0,this.dpr,0,0);
+    this.hitY=this.h-6;
+    // posición de la línea de impacto
+    const hl=document.getElementById("hitLine");
+    hl.style.bottom="6px";
+    this.draw();
+  },
+  // y para una posición de beat (más alto = futuro)
+  beatToY(beat){
+    const rel=beat-player.pos;        // beats en el futuro
+    return this.hitY - (rel/this.lookahead)*this.hitY;
+  },
+  updateLoopBand(a,b){
+    const yA=this.beatToY(a),yB=this.beatToY(b);
+    const band=document.getElementById("loopBand");
+    band.style.display="block";
+    band.style.top=Math.min(yA,yB)+"px";
+    band.style.height=Math.abs(yB-yA)+"px";
+  },
+  draw(){
+    const ctx=this.ctx;const W=this.w,H=this.h;
+    if(!ctx) return;
+    ctx.clearRect(0,0,W,H);
+    if(!Piano.whiteWidth){return;}
+    // fondo sutil: líneas verticales separando octavas
+    ctx.fillStyle="rgba(255,255,255,0.015)";
+    // dibujar compases
+    ctx.strokeStyle="rgba(255,255,255,0.04)";ctx.lineWidth=1;
+    const pxPerBeat=this.hitY/this.lookahead;
+    for(let b=Math.floor(player.pos);b<player.pos+this.lookahead+1;b++){
+      if(b%SONG.beatsPerMeasure===0){
+        const y=this.beatToY(b);
+        if(y<0||y>H) continue;
+        ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();
+      }
+    }
+    // número de compás
+    ctx.fillStyle="rgba(160,160,192,0.4)";ctx.font="10px sans-serif";ctx.textAlign="left";
+    for(let m=0;m<10;m++){
+      const beat=m*SONG.beatsPerMeasure;
+      const y=this.beatToY(beat);
+      if(y>10&&y<H-10){
+        ctx.fillText((m+1),4,y-2);
+      }
+    }
+    // notas
+    for(const n of SONG.notes){
+      if(!player.noteVisible(n)) continue;
+      const yStart=this.beatToY(n.s);
+      const yEnd=this.beatToY(n.s+n.d);
+      if(yEnd<-20||yStart>H+20) continue;
+      const info=Piano.noteX(n.m);
+      const x=info.x-info.w/2;
+      const w=Math.max(8,info.w);
+      const yTop=Math.min(yStart,yEnd);
+      const h=Math.max(6,Math.abs(yStart-yEnd));
+      const color=n.h==='R'?"#4fc3f7":"#ff8a65";
+      // halo
+      const isPending=n._waiting;
+      const isHit=n._userHit;
+      ctx.save();
+      if(isPending){
+        ctx.shadowColor="#fff";ctx.shadowBlur=20;
+      }else if(isHit){
+        ctx.shadowColor="#69f0ae";ctx.shadowBlur=16;
+      }else{
+        ctx.shadowColor=color;ctx.shadowBlur=8;
+      }
+      // gradiente
+      const grd=ctx.createLinearGradient(x,yTop,x,yTop+h);
+      if(isHit){grd.addColorStop(0,"#aaffcc");grd.addColorStop(1,"#69f0ae");}
+      else if(isPending){grd.addColorStop(0,"#ffffff");grd.addColorStop(1,color);}
+      else{grd.addColorStop(0,color);grd.addColorStop(1,"rgba(0,0,0,0.3)");}
+      ctx.fillStyle=grd;
+      roundRect(ctx,x,yTop+1,w,h-2,4);
+      ctx.fill();
+      ctx.restore();
+      // borde
+      ctx.strokeStyle="rgba(0,0,0,0.4)";ctx.lineWidth=1;
+      roundRect(ctx,x,yTop+1,w,h-2,4);ctx.stroke();
+      // digitación
+      if(n.f && h>14 && w>14){
+        ctx.fillStyle="rgba(0,0,0,0.7)";
+        ctx.font="bold 11px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+        ctx.fillText(n.f,x+w/2,yTop+h/2);
+      }
+      // nombre de nota al entrar (opcional)
+    }
+    // línea de impacto extra glow
+    ctx.fillStyle="rgba(0,229,255,0.08)";
+    ctx.fillRect(0,this.hitY-3,W,6);
+  }
+};
+function roundRect(ctx,x,y,w,h,r){
+  r=Math.min(r,w/2,h/2);
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+
+/* ============================================================
+   9. SHEET MUSIC (pentagrama simplificado, canvas)
+   ============================================================ */
+const DIATONIC_STEPS=[0,0,1,1,2,3,3,4,4,5,5,6];
+function midiDiatonic(m){
+  const oct=Math.floor(m/12)-1;
+  return DIATONIC_STEPS[m%12]+oct*7;
+}
+const Score={
+  cv:null,ctx:null,w:0,h:0,dpr:1,
+  trebleRef:71, // B4 línea central
+  bassRef:50,   // D3 línea central
+  pxPerBeat:22,
+  scrollOffset:0,
+  init(){
+    this.cv=document.getElementById("scoreCanvas");
+    this.ctx=this.cv.getContext("2d");
+    this.resize();
+  },
+  resize(){
+    if(!this.cv)return;
+    this.dpr=window.devicePixelRatio||1;
+    const r=this.cv.getBoundingClientRect();
+    this.w=r.width;this.h=r.height;
+    this.cv.width=r.width*this.dpr;this.cv.height=r.height*this.dpr;
+    this.ctx.setTransform(this.dpr,0,0,this.dpr,0,0);
+    this.pxPerBeat=Math.max(14,Math.min(28,r.width/8));
+    this.draw();
+  },
+  // offset horizontal: centramos la posición actual
+  beatToX(beat){
+    const center=this.w*0.32;
+    return center+(beat-player.pos)*this.pxPerBeat;
+  },
+  // y en pentagrama: hand -> staff; diatonicStep -> y
+  noteY(m,hand){
+    const lineSpace=this.h/22; // espacio entre líneas
+    let ref,dir;
+    if(hand==='R'){ref=this.trebleRef;dir=-1;}
+    else{ref=this.bassRef;dir=-1;}
+    const step=midiDiatonic(m)-midiDiatonic(ref);
+    // línea central del pentagrama
+    const trebleCenterY=this.h*0.30;
+    const bassCenterY=this.h*0.70;
+    const centerY=hand==='R'?trebleCenterY:bassCenterY;
+    return centerY + step*lineSpace*0.5*dir;
+  },
+  drawStaff(){
+    const ctx=this.ctx,W=this.w,H=this.h;
+    const ls=H/22;
+    // treble
+    const ty=H*0.30;
+    for(let i=-2;i<=2;i++){
+      const y=ty+i*ls;
+      ctx.strokeStyle="rgba(200,200,220,0.35)";ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();
+    }
+    // bass
+    const by=H*0.70;
+    for(let i=-2;i<=2;i++){
+      const y=by+i*ls;
+      ctx.strokeStyle="rgba(200,200,220,0.35)";ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();
+    }
+    // etiquetas
+    ctx.fillStyle="rgba(160,160,192,0.5)";ctx.font="9px sans-serif";ctx.textAlign="left";
+    ctx.fillText("RH",4,ty-2*ls-4);
+    ctx.fillText("LH",4,by-2*ls-4);
+    // compases
+    ctx.strokeStyle="rgba(255,255,255,0.18)";ctx.lineWidth=1;
+    const startBeat=Math.floor((player.pos)-2);
+    const endBeat=Math.ceil(player.pos+ (this.w/this.pxPerBeat)+2);
+    for(let b=Math.max(0,startBeat);b<=endBeat;b++){
+      if(b%SONG.beatsPerMeasure===0){
+        const x=this.beatToX(b);
+        if(x>0&&x<W){
+          ctx.beginPath();ctx.moveTo(x,ty-2*ls);ctx.lineTo(x,ty+2*ls);ctx.stroke();
+          ctx.beginPath();ctx.moveTo(x,by-2*ls);ctx.lineTo(x,by+2*ls);ctx.stroke();
+          // número
+          if(b>=0){
+            ctx.fillStyle="rgba(160,160,192,0.5)";
+            ctx.fillText(Math.floor(b/SONG.beatsPerMeasure)+1,x+3,ty-2*ls-4);
+          }
+        }
+      }
+    }
+  },
+  draw(){
+    const ctx=this.ctx,W=this.w,H=this.h;
+    if(!ctx)return;
+    ctx.clearRect(0,0,W,H);
+    this.drawStaff();
+    // notas
+    const ls=H/22;
+    for(const n of SONG.notes){
+      if(!player.noteVisible(n)) continue;
+      const x0=this.beatToX(n.s);
+      const x1=this.beatToX(n.s+n.d);
+      if(x1<-10||x0>W+10) continue;
+      const y=this.noteY(n.m,n.h);
+      const color=n.h==='R'?"#4fc3f7":"#ff8a65";
+      const isHit=n._userHit, isPending=n._waiting, isActive=n._active;
+      // cabeza de nota
+      ctx.save();
+      const rx=(x0+x1)/2;
+      // duración visual: nota rellena (corchea) o vacía (>=2 beats)
+      const filled = n.d<2;
+      ctx.fillStyle = isHit?"#69f0ae":(isPending?"#ffffff":color);
+      ctx.strokeStyle = isHit?"#69f0ae":color;
+      ctx.lineWidth=1.5;
+      ctx.shadowColor=isPending?"#fff":color;
+      ctx.shadowBlur=isPending?12:(isHit?8:0);
+      ctx.beginPath();
+      ctx.ellipse(rx,y,5,4,-0.3,0,Math.PI*2);
+      if(filled||isHit||isPending) ctx.fill();
+      else{ctx.stroke();}
+      ctx.restore();
+      // plica
+      ctx.strokeStyle="rgba(220,220,240,0.7)";ctx.lineWidth=1.2;
+      ctx.beginPath();
+      const stemUp = n.h==='R'; // RH plicas arriba, LH abajo (simplificado)
+      if(stemUp){
+        ctx.moveTo(rx+4,y);ctx.lineTo(rx+4,y-14);
+      }else{
+        ctx.moveTo(rx-4,y);ctx.lineTo(rx-4,y+14);
+      }
+      ctx.stroke();
+      // sostenido si aplica
+      if([1,3,6,8,10].includes(n.m%12)){
+        ctx.fillStyle="rgba(220,220,240,0.8)";
+        ctx.font="bold 10px serif";ctx.textAlign="right";ctx.textBaseline="middle";
+        ctx.fillText("♯",rx-8,y);
+      }
+      // digitación
+      if(n.f){
+        ctx.fillStyle="rgba(180,180,210,0.7)";
+        ctx.font="9px sans-serif";ctx.textAlign="center";
+        const fy=stemUp?y+14:y-12;
+        ctx.fillText(n.f,rx,fy);
+      }
+    }
+    // playhead (línea vertical en la posición actual)
+    const phx=this.beatToX(player.pos);
+    if(phx>-5 && phx<W+5){
+      ctx.save();
+      ctx.strokeStyle="rgba(0,229,255,0.9)";ctx.lineWidth=1.5;
+      ctx.shadowColor="rgba(0,229,255,0.8)";ctx.shadowBlur=8;
+      const ty=H*0.30, by=H*0.70, ls=H/22;
+      ctx.beginPath();ctx.moveTo(phx,ty-2*ls);ctx.lineTo(phx,by+2*ls);ctx.stroke();
+      ctx.restore();
+    }
+  },
+  drawPlayhead(){ this.draw(); }
+};
+
+/* ============================================================
+   10. UI WIRING
+   ============================================================ */
+function toast(msg){
+  const el=document.getElementById("toast");
+  el.textContent=msg;el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t=setTimeout(()=>el.classList.remove("show"),2200);
+}
+
+function showScreen(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+function wireUI(){
+  // idioma
+  document.querySelectorAll(".lang-toggle button").forEach(b=>{
+    b.addEventListener("click",()=>{
+      LANG=b.dataset.lang;applyI18N();
+      Score.draw();
+    });
+  });
+  // start
+  document.getElementById("startBtn").addEventListener("click",()=>{
+    Audio.init();
+    showScreen("playerScreen");
+    setTimeout(()=>{onResize();player.reset();},30);
+  });
+  // info / home
+  document.getElementById("infoBtn").addEventListener("click",()=>{
+    document.getElementById("infoModal").classList.add("active");
+  });
+  document.getElementById("closeInfo").addEventListener("click",()=>{
+    document.getElementById("infoModal").classList.remove("active");
+  });
+  document.getElementById("infoModal").addEventListener("click",e=>{
+    if(e.target.id==="infoModal") e.currentTarget.classList.remove("active");
+  });
+  document.getElementById("homeBtn").addEventListener("click",()=>{
+    player.pause();player.reset();showScreen("startScreen");
+  });
+  // play
+  document.getElementById("playBtn").addEventListener("click",()=>player.toggle());
+  document.getElementById("restartBtn").addEventListener("click",()=>player.reset());
+  // manos
+  document.querySelectorAll("#handSeg button").forEach(b=>{
+    b.addEventListener("click",()=>{
+      document.querySelectorAll("#handSeg button").forEach(x=>x.classList.remove("active"));
+      b.classList.add("active");
+      player.setHand(b.dataset.hand);
+    });
+  });
+  // tempo
+  const ts=document.getElementById("tempo");
+  ts.addEventListener("input",()=>player.setTempo(parseInt(ts.value)));
+  // espera
+  document.getElementById("waitMode").addEventListener("change",e=>player.setWait(e.target.checked));
+  // bucle
+  document.getElementById("loopMode").addEventListener("change",e=>player.setLoop(e.target.checked));
+  document.getElementById("loopSetBtn").addEventListener("click",()=>player.setLoopMarker());
+  // input callback
+  Input.onPress=(m)=>player.userPress(m);
+}
+
+function onResize(){
+  Piano.layout();
+  Falling.resize();
+  Score.resize();
+}
+
+/* ============================================================
+   11. INIT
+   ============================================================ */
+window.addEventListener("DOMContentLoaded",()=>{
+  Piano.build();
+  Falling.init();
+  Score.init();
+  wireUI();
+  Input.init();
+  applyI18N();
+  player.computeTotal();
+  player.setTempo(100);
+  // resize
+  let rt;
+  window.addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(onResize,120);});
+  // resize observer para el piano scroll
+  if(window.ResizeObserver){
+    new ResizeObserver(()=>onResize()).observe(document.getElementById("pianoScroll"));
+  }
+});
+})();
+</script>
+</body>
+</html>
